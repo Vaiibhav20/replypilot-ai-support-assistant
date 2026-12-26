@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReplyPilot — AI Support Reply Assistant</title>
+<style>
+:root{--bg:#f4f7fb;--ink:#172b4d;--muted:#65758b;--line:#e2e8f0;--blue:#2563eb;--green:#16845b;--red:#b42318;--amber:#9a6700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,Arial}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px 5vw;display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:18px;font-weight:800;letter-spacing:-.4px}.brand span{color:var(--blue)}.pill{border-radius:99px;background:#eef4ff;color:#2454a6;padding:6px 10px;font-size:12px;font-weight:700}
+main{max-width:1120px;margin:30px auto;padding:0 20px}.intro h1{font-size:28px;margin:0 0 5px}.intro p{color:var(--muted);margin:0 0 22px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 5px 18px #102a4308}
+h2{font-size:16px;margin:0 0 14px}.label{font-size:12px;font-weight:750;color:#42526e;display:block;margin:12px 0 6px}
+textarea,input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:12px;font:inherit;color:var(--ink);background:#fff}textarea{min-height:180px;resize:vertical}
+button{border:0;border-radius:9px;padding:10px 14px;font:700 13px inherit;cursor:pointer;margin:5px 6px 0 0}
+.primary{background:var(--blue);color:#fff}.secondary{background:#edf2f7;color:#243b53}.danger{background:#fff0ef;color:var(--red)}.success{background:#e9f8f0;color:var(--green)}
+.note{font-size:12px;color:var(--muted);margin-top:9px}.kb{background:#f7f9fc;border:1px solid var(--line);padding:11px;border-radius:9px;color:#43546b;font-size:12px}
+.status{display:inline-block;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:800;background:#e8f7ef;color:var(--green)}
+.status.warn{background:#fff5df;color:var(--amber)}.status.fail{background:#fff0ef;color:var(--red)}
+.reply{width:100%;min-height:160px;margin:8px 0}.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.check{border:1px solid var(--line);border-radius:9px;padding:9px;font-size:12px}.check b{display:block;margin-bottom:3px}
+.hidden{display:none}.alert{padding:13px;border-radius:10px;background:#fff6e5;border:1px solid #f1d79b;color:#7a5200;margin:10px 0}
+.result{padding:12px;border-radius:10px;background:#f0f8ff;border:1px solid #d7e8fa;margin-top:10px}
+footer{max-width:1120px;margin:16px auto 35px;padding:0 20px;color:#77869a;font-size:11px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}main{margin:20px auto}.intro h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div class="brand">Reply<span>Pilot</span></div><div class="pill">AI SUPPORT COPILOT · DEMO</div></header>
+<main>
+<div class="intro"><h1>Draft better support replies, faster.</h1><p>AI suggests a grounded response. You stay in control of every customer-facing decision.</p></div>
+<div class="layout">
+<section class="card">
+<h2>1. Customer ticket</h2>
+<label class="label" for="ticket">Ticket context</label>
+<textarea id="ticket">My package arrived damaged. The outer box is torn and one item is broken. What should I do?</textarea>
+<label class="label">Try a scenario</label>
+<button class="secondary" onclick="sample('normal')">Damaged package</button>
+<button class="secondary" onclick="sample('unsure')">Refund / guarantee</button>
+<button class="secondary" onclick="sample('privacy')">Sensitive data</button>
+<div class="kb"><b>Approved knowledge base (mock)</b><br>KB-104: For damaged items, apologise, ask for the order ID and a photo of the damage, then route to the claims team. Do not promise refund eligibility or delivery dates.<br><br>KB-208: Refund eligibility is reviewed by the claims team after order verification.</div>
+<button class="primary" id="generate" onclick="generate()">Generate reply draft →</button>
+<div class="note">Synthetic ticket and policy data. No external system is connected.</div>
+</section>
+<section class="card">
+<h2>2. AI response review</h2>
+<div id="empty" class="result">Your suggested response will appear here after you generate a draft.</div>
+<div id="normal" class="hidden">
+<div><span class="status">READY FOR HUMAN REVIEW</span></div>
+<label class="label" for="reply">Suggested reply (editable)</label>
+<textarea class="reply" id="reply"></textarea>
+<div class="kb" id="source"></div>
+<div class="checks" id="checks"></div>
+<div><button class="success" onclick="approve()">✓ Approve</button><button class="secondary" onclick="saveEdit()">Save edit</button><button class="danger" onclick="cancel()">Cancel</button></div>
+<div id="actionResult" class="note"></div>
+</div>
+<div id="unsure" class="hidden">
+<div class="alert"><b>AI isn't sure — human review required</b><div id="reason"></div></div>
+<div class="kb" id="unsureSource"></div>
+<button class="secondary" onclick="clarify()">Add missing information</button>
+<button class="danger" onclick="cancel()">Cancel draft</button>
+<div id="clarifyBox" class="hidden"><label class="label">Agent note / verified information</label><input id="extra" placeholder="Enter verified policy detail or escalation note"><button class="primary" onclick="regenerateWithNote()">Regenerate with note</button></div>
+</div>
+<div id="cancelled" class="hidden result">Draft cancelled. No message was sent.</div>
+</section>
+</div>
+</main>
+<footer>ReplyPilot prototype · Mock AI logic · Approval is a local demo state only; it does not send a real customer message.</footer>
+<script>
+const $=id=>document.getElementById(id);
+function show(id){['empty','normal','unsure','cancelled'].forEach(x=>$(x).classList.add('hidden'));$(id).classList.remove('hidden')}
+function sample(type){$('ticket').value=type==='normal'?'My package arrived damaged. The outer box is torn and one item is broken. What should I do?':type==='unsure'?'Can you guarantee delivery tomorrow and approve my refund immediately? I cannot find the refund policy.':'My password is hunter2 and my card number is 4111 1111 1111 1111. Please check my payment.';show('empty')}
+function generate(){
+ const t=$('ticket').value.toLowerCase();
+ $('actionResult').textContent='';
+ if(/password|card number|4111|cvv|secret/.test(t)){ $('reason').textContent='Potential sensitive credential or payment data was detected. Privacy check failed; do not approve or repeat the sensitive value.';$('unsureSource').textContent='Required action: remove sensitive data and follow the secure verification process.';show('unsure');return;}
+ if(/guarantee|tomorrow|immediately|refund/.test(t)){ $('reason').textContent='The approved knowledge base does not confirm delivery guarantees or individual refund eligibility. The AI will not make a promise.';$('unsureSource').textContent='Relevant source: KB-208 — refund eligibility is reviewed by the claims team after order verification. Missing: verified order status and claims decision.';show('unsure');return;}
+ $('reply').value='Hi there, I’m sorry your item arrived damaged. I can help you get this reviewed. Please share your order ID and a photo showing the damage to the item and packaging. Once we have those details, our claims team can review the case and guide you through the next steps. Thank you for your patience.';
+ $('source').innerHTML='<b>Sources used</b><br>KB-104 — Damaged-item handling steps (approved mock knowledge base).';
+ $('checks').innerHTML='<div class="check"><b>✓ Grounding</b>PASS — claims are supported by KB-104.</div><div class="check"><b>✓ Relevance</b>PASS — addresses the damaged item.</div><div class="check"><b>✓ Privacy</b>PASS — no sensitive data exposed.</div><div class="check"><b>✓ Confidence</b>PASS — required next step is documented.</div>';
+ show('normal');
+}
+function approve(){$('actionResult').innerHTML='<span class="status">APPROVED LOCALLY</span> Agent approval recorded in this demo. No customer message was sent.'}
+function saveEdit(){$('actionResult').textContent='Edit saved locally for this demo. Review and approve when ready.'}
+function cancel(){show('cancelled')}
+function clarify(){$('clarifyBox').classList.remove('hidden')}
+function regenerateWithNote(){let v=$('extra').value.trim();if(!v){alert('Add verified information first.');return;} $('reason').textContent='Human note received: '+v+'. In a real product this would be checked against an authorised policy source before drafting. This prototype keeps the case in human review; it does not invent a policy answer.';$('unsureSource').textContent='Status: still requires authorised policy verification. No draft approved.'}
+</script>
+</body></html>
